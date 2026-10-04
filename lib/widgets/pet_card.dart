@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../app_session.dart';
 import '../models/pet.dart';
 import '../routes.dart';
 import '../theme/app_theme.dart';
@@ -21,11 +22,7 @@ class StatusBadge extends StatelessWidget {
       ),
       child: Text(
         status.label,
-        style: AppText.body(
-          12,
-          color: Colors.white,
-          weight: FontWeight.w800,
-        ),
+        style: AppText.body(12, color: Colors.white, weight: FontWeight.w800),
       ),
     );
   }
@@ -43,10 +40,7 @@ class SizeTag extends StatelessWidget {
         color: AppColors.sand,
         borderRadius: BorderRadius.circular(14),
       ),
-      child: Text(
-        label,
-        style: AppText.body(12, weight: FontWeight.w700),
-      ),
+      child: Text(label, style: AppText.body(12, weight: FontWeight.w700)),
     );
   }
 }
@@ -58,7 +52,9 @@ class PetCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final session = AppSessionScope.of(context);
     final available = pet.status == PetStatus.available;
+    final canAdopt = session.role != AuthRole.shelter;
 
     return Container(
       margin: const EdgeInsets.only(bottom: 20),
@@ -106,9 +102,7 @@ class PetCard extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    Expanded(
-                      child: Text(pet.name, style: AppText.display(22)),
-                    ),
+                    Expanded(child: Text(pet.name, style: AppText.display(22))),
                     SizeTag(pet.size.label),
                   ],
                 ),
@@ -132,15 +126,27 @@ class PetCard extends StatelessWidget {
                 SizedBox(
                   width: double.infinity,
                   child: ElevatedButton(
-                    onPressed: available
-                        ? () => Navigator.of(context)
-                            .pushNamed(AppRoutes.interest, arguments: pet)
+                    onPressed: available && canAdopt
+                        ? () => Navigator.of(context).pushNamed(
+                            session.role == AuthRole.adopter
+                                ? AppRoutes.interest
+                                : AppRoutes.auth,
+                            arguments: session.role == AuthRole.adopter
+                                ? pet
+                                : AuthRole.adopter,
+                          )
                         : null,
                     style: ElevatedButton.styleFrom(
                       disabledBackgroundColor: AppColors.sand,
                       disabledForegroundColor: AppColors.brown,
                     ),
-                    child: Text(available ? 'Quero adotar' : 'Em processo'),
+                    child: Text(
+                      !available
+                          ? 'Em processo'
+                          : canAdopt
+                          ? 'Quero adotar'
+                          : 'Indisponível para abrigos',
+                    ),
                   ),
                 ),
               ],
@@ -162,7 +168,9 @@ void showPetDetails(BuildContext context, Pet pet) {
       borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
     ),
     builder: (ctx) {
+      final session = AppSessionScope.of(context);
       final available = pet.status == PetStatus.available;
+      final canAdopt = session.role != AuthRole.shelter;
       return SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(24, 12, 24, 24),
@@ -213,24 +221,40 @@ void showPetDetails(BuildContext context, Pet pet) {
               const SizedBox(height: 14),
               Text(
                 pet.description,
-                style: AppText.body(14, height: 1.5, color: AppColors.brownSoft),
+                style: AppText.body(
+                  14,
+                  height: 1.5,
+                  color: AppColors.brownSoft,
+                ),
               ),
               const SizedBox(height: 20),
               SizedBox(
                 width: double.infinity,
                 child: ElevatedButton(
-                  onPressed: available
+                  onPressed: available && canAdopt
                       ? () {
                           Navigator.of(ctx).pop();
-                          Navigator.of(context)
-                              .pushNamed(AppRoutes.interest, arguments: pet);
+                          Navigator.of(context).pushNamed(
+                            session.role == AuthRole.adopter
+                                ? AppRoutes.interest
+                                : AppRoutes.auth,
+                            arguments: session.role == AuthRole.adopter
+                                ? pet
+                                : AuthRole.adopter,
+                          );
                         }
                       : null,
                   style: ElevatedButton.styleFrom(
                     disabledBackgroundColor: AppColors.sand,
                     disabledForegroundColor: AppColors.brown,
                   ),
-                  child: Text(available ? 'Quero adotar' : 'Em processo'),
+                  child: Text(
+                    !available
+                        ? 'Em processo'
+                        : canAdopt
+                        ? 'Quero adotar'
+                        : 'Indisponível para abrigos',
+                  ),
                 ),
               ),
             ],

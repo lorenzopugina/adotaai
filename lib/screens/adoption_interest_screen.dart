@@ -127,6 +127,7 @@ class _AdoptionInterestScreenState extends State<AdoptionInterestScreen> {
         (ModalRoute.of(context)?.settings.arguments as Pet?) ?? mockPets.first;
 
     return Scaffold(
+      drawer: const AppNavigationDrawer(),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(24, 8, 24, 32),
@@ -135,7 +136,8 @@ class _AdoptionInterestScreenState extends State<AdoptionInterestScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const BackLink(),
+              const AppMenuButton(),
+              const BackLink(),
                 const SizedBox(height: 8),
                 _petHeader(pet),
                 const SizedBox(height: 28),

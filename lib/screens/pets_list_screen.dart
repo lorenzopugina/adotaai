@@ -47,6 +47,7 @@ class _PetsListScreenState extends State<PetsListScreen> {
 
     return Scaffold(
       appBar: const AdotaAppBar(actionLabel: 'Minha conta'),
+      drawer: const AppNavigationDrawer(),
       body: ListView.builder(
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
         itemCount: itemCount,
@@ -103,8 +104,7 @@ class _PetsListScreenState extends State<PetsListScreen> {
             style: AppText.body(14.5),
             decoration: InputDecoration(
               hintText: 'Buscar por nome ou raça...',
-              prefixIcon:
-                  const Icon(Icons.search, color: AppColors.brownSoft),
+              prefixIcon: const Icon(Icons.search, color: AppColors.brownSoft),
               fillColor: AppColors.cream,
               contentPadding: const EdgeInsets.symmetric(vertical: 14),
               border: OutlineInputBorder(
@@ -198,8 +198,11 @@ class _PetsListScreenState extends State<PetsListScreen> {
       padding: const EdgeInsets.symmetric(vertical: 32),
       child: Column(
         children: [
-          Icon(Icons.pets,
-              size: 48, color: AppColors.terracotta.withOpacity(0.4)),
+          Icon(
+            Icons.pets,
+            size: 48,
+            color: AppColors.terracotta.withOpacity(0.4),
+          ),
           const SizedBox(height: 12),
           Text('Nenhum animal encontrado', style: AppText.display(20)),
           const SizedBox(height: 6),

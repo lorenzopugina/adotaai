@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../app_session.dart';
 import '../routes.dart';
 import '../theme/app_theme.dart';
 
@@ -21,6 +22,114 @@ class AppLogo extends StatelessWidget {
   }
 }
 
+class AppNavigationDrawer extends StatelessWidget {
+  const AppNavigationDrawer({super.key});
+
+  void _go(BuildContext context, String route, {Object? arguments}) {
+    Navigator.of(context).pop();
+    Navigator.of(context).pushNamed(route, arguments: arguments);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final session = AppSessionScope.of(context);
+    final isAdopter = session.role == AuthRole.adopter;
+    final isShelter = session.role == AuthRole.shelter;
+
+    return Drawer(
+      backgroundColor: AppColors.cream,
+      child: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.symmetric(vertical: 16),
+          children: [
+            const Padding(
+              padding: EdgeInsets.fromLTRB(24, 8, 24, 24),
+              child: AppLogo(size: 26),
+            ),
+            ListTile(
+              leading: const Icon(Icons.home_outlined),
+              title: const Text('Início'),
+              onTap: () => Navigator.of(context)
+                  .pushNamedAndRemoveUntil(AppRoutes.home, (_) => false),
+            ),
+            ListTile(
+              leading: const Icon(Icons.pets_outlined),
+              title: const Text('Ver animais'),
+              onTap: () => _go(context, AppRoutes.pets),
+            ),
+            const Divider(indent: 16, endIndent: 16),
+            ListTile(
+              leading: const Icon(Icons.favorite_border),
+              title: const Text('Quero adotar'),
+              enabled: !isShelter,
+              onTap: isShelter
+                  ? null
+                  : () => _go(
+                      context,
+                      session.isLoggedIn
+                          ? AppRoutes.interest
+                          : AppRoutes.auth,
+                      arguments:
+                          session.isLoggedIn ? null : AuthRole.adopter,
+                    ),
+            ),
+            ListTile(
+              leading: const Icon(Icons.add_business_outlined),
+              title: const Text('Cadastrar animal'),
+              enabled: !isAdopter,
+              onTap: isAdopter
+                  ? null
+                  : () => _go(
+                      context,
+                      session.isLoggedIn
+                          ? AppRoutes.registerPet
+                          : AppRoutes.auth,
+                      arguments:
+                          session.isLoggedIn ? null : AuthRole.shelter,
+                    ),
+            ),
+            const Divider(indent: 16, endIndent: 16),
+            if (session.isLoggedIn)
+              ListTile(
+                leading: const Icon(Icons.logout),
+                title: const Text('Sair'),
+                onTap: () {
+                  session.logout();
+                  Navigator.of(context).pop();
+                  showAppSnack(context, 'Você saiu da conta');
+                },
+              )
+            else
+              ListTile(
+                leading: const Icon(Icons.person_outline),
+                title: const Text('Entrar / Criar conta'),
+                onTap: () => _go(context, AppRoutes.auth),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class AppMenuButton extends StatelessWidget {
+  const AppMenuButton({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Builder(
+        builder: (context) => IconButton(
+          tooltip: 'Abrir menu',
+          icon: const Icon(Icons.menu),
+          onPressed: () => Scaffold.of(context).openDrawer(),
+        ),
+      ),
+    );
+  }
+}
+
 /// AppBar com logo à esquerda e ação (Entrar / Minha conta) à direita.
 class AdotaAppBar extends StatelessWidget implements PreferredSizeWidget {
   const AdotaAppBar({
@@ -37,8 +146,10 @@ class AdotaAppBar extends StatelessWidget implements PreferredSizeWidget {
 
   @override
   Widget build(BuildContext context) {
+    final session = AppSessionScope.of(context);
+
     return AppBar(
-      automaticallyImplyLeading: false,
+      automaticallyImplyLeading: true,
       titleSpacing: 20,
       title: InkWell(
         onTap: () => Navigator.of(context)
@@ -46,12 +157,30 @@ class AdotaAppBar extends StatelessWidget implements PreferredSizeWidget {
         child: const AppLogo(),
       ),
       actions: [
-        TextButton.icon(
-          onPressed: onAction ??
-              () => Navigator.of(context).pushNamed(AppRoutes.auth),
-          icon: const Icon(Icons.person_outline, size: 18),
-          label: Text(actionLabel),
-        ),
+        if (session.isLoggedIn)
+          PopupMenuButton<String>(
+            tooltip: 'Perfil',
+            icon: const Icon(Icons.account_circle_outlined),
+            onSelected: (value) {
+              if (value == 'logout') {
+                session.logout();
+                showAppSnack(context, 'Você saiu da conta');
+              }
+            },
+            itemBuilder: (context) => const [
+              PopupMenuItem(
+                value: 'logout',
+                child: Text('Sair'),
+              ),
+            ],
+          )
+        else
+          TextButton.icon(
+            onPressed: onAction ??
+                () => Navigator.of(context).pushNamed(AppRoutes.auth),
+            icon: const Icon(Icons.person_outline, size: 18),
+            label: Text(actionLabel),
+          ),
         const SizedBox(width: 12),
       ],
     );
