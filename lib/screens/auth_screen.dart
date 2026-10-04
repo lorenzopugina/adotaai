@@ -17,6 +17,7 @@ class _AuthScreenState extends State<AuthScreen> {
 
   bool _isOng = false; // false = Adotante | true = Abrigo/ONG
   bool _isSignup = true; // false = Entrar | true = Criar conta
+  bool _roleInitialized = false;
   bool _acceptTerms = false;
   String? _orgType;
 
@@ -31,6 +32,18 @@ class _AuthScreenState extends State<AuthScreen> {
   void dispose() {
     _passCtrl.dispose();
     super.dispose();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_roleInitialized) return;
+
+    final role = ModalRoute.of(context)?.settings.arguments as AuthRole?;
+    if (role != null) {
+      _isOng = role == AuthRole.shelter;
+    }
+    _roleInitialized = true;
   }
 
   String get _title {

@@ -133,8 +133,10 @@ class PetCard extends StatelessWidget {
                   width: double.infinity,
                   child: ElevatedButton(
                     onPressed: available
-                        ? () => Navigator.of(context)
-                            .pushNamed(AppRoutes.interest, arguments: pet)
+                        ? () => Navigator.of(context).pushNamed(
+                            AppRoutes.auth,
+                            arguments: AuthRole.adopter,
+                          )
                         : null,
                     style: ElevatedButton.styleFrom(
                       disabledBackgroundColor: AppColors.sand,
@@ -222,8 +224,10 @@ void showPetDetails(BuildContext context, Pet pet) {
                   onPressed: available
                       ? () {
                           Navigator.of(ctx).pop();
-                          Navigator.of(context)
-                              .pushNamed(AppRoutes.interest, arguments: pet);
+                          Navigator.of(context).pushNamed(
+                            AppRoutes.auth,
+                            arguments: AuthRole.adopter,
+                          );
                         }
                       : null,
                   style: ElevatedButton.styleFrom(

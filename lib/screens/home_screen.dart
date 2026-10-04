@@ -93,10 +93,9 @@ class _Hero extends StatelessWidget {
                 child: const Text('Ver todos os animais'),
               ),
               OutlinedButton(
-                // Leva ao formulário de interesse (usa o primeiro pet de exemplo)
                 onPressed: () => Navigator.of(context).pushNamed(
-                  AppRoutes.interest,
-                  arguments: mockPets.first,
+                  AppRoutes.auth,
+                  arguments: AuthRole.adopter,
                 ),
                 child: const Text('Quero adotar'),
               ),
@@ -194,7 +193,10 @@ class _ShelterCta extends StatelessWidget {
             const SizedBox(height: 22),
             ElevatedButton(
               onPressed: () =>
-                  Navigator.of(context).pushNamed(AppRoutes.registerPet),
+                  Navigator.of(context).pushNamed(
+                    AppRoutes.auth,
+                    arguments: AuthRole.shelter,
+                  ),
               child: const Text('Cadastrar animal para adoção'),
             ),
           ],
