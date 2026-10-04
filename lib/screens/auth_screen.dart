@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../app_session.dart';
 import '../routes.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
@@ -13,10 +14,11 @@ class AuthScreen extends StatefulWidget {
 
 class _AuthScreenState extends State<AuthScreen> {
   final _formKey = GlobalKey<FormState>();
+  final _emailCtrl = TextEditingController();
   final _passCtrl = TextEditingController();
 
   bool _isOng = false; // false = Adotante | true = Abrigo/ONG
-  bool _isSignup = true; // false = Entrar | true = Criar conta
+  bool _isSignup = false; // false = Entrar | true = Criar conta
   bool _roleInitialized = false;
   bool _acceptTerms = false;
   String? _orgType;
@@ -30,6 +32,7 @@ class _AuthScreenState extends State<AuthScreen> {
 
   @override
   void dispose() {
+    _emailCtrl.dispose();
     _passCtrl.dispose();
     super.dispose();
   }
@@ -43,11 +46,31 @@ class _AuthScreenState extends State<AuthScreen> {
     if (role != null) {
       _isOng = role == AuthRole.shelter;
     }
+    _fillDemoCredentials();
     _roleInitialized = true;
   }
 
+  void _fillDemoCredentials() {
+    _emailCtrl.text = _isOng ? 'ong.patinhas@demo.com' : 'adotante@demo.com';
+    _passCtrl.text = 'AdotaAi123';
+  }
+
+  void _clearCredentials() {
+    _emailCtrl.clear();
+    _passCtrl.clear();
+  }
+
+  void _selectRole(bool isOng) {
+    setState(() {
+      _isOng = isOng;
+      if (!_isSignup) _fillDemoCredentials();
+    });
+  }
+
   String get _title {
-    if (!_isSignup) return _isOng ? 'Entrar como abrigo' : 'Bem-vindo de volta!';
+    if (!_isSignup) {
+      return _isOng ? 'Entrar como abrigo' : 'Bem-vindo de volta!';
+    }
     return _isOng ? 'Cadastrar abrigo ou ONG' : 'Criar conta de adotante';
   }
 
@@ -81,12 +104,13 @@ class _AuthScreenState extends State<AuthScreen> {
       showAppSnack(context, 'Aceite os termos para continuar');
       return;
     }
+    AppSessionScope.of(context)
+        .login(_isOng ? AuthRole.shelter : AuthRole.adopter);
     showAppSnack(
       context,
       _isSignup ? 'Conta criada com sucesso!' : 'Login realizado!',
     );
-    Navigator.of(context)
-        .pushNamedAndRemoveUntil(AppRoutes.home, (_) => false);
+    Navigator.of(context).pushNamedAndRemoveUntil(AppRoutes.home, (_) => false);
   }
 
   @override
@@ -137,15 +161,19 @@ class _AuthScreenState extends State<AuthScreen> {
                 SegmentedSwitch(
                   options: const ['Entrar', 'Criar conta'],
                   selectedIndex: _isSignup ? 1 : 0,
-                  onChanged: (i) => setState(() => _isSignup = i == 1),
+                  onChanged: (i) => setState(() {
+                    _isSignup = i == 1;
+                    if (_isSignup) {
+                      _clearCredentials();
+                    } else {
+                      _fillDemoCredentials();
+                    }
+                  }),
                 ),
                 const SizedBox(height: 24),
                 ..._fields(),
                 const SizedBox(height: 8),
-                ElevatedButton(
-                  onPressed: _submit,
-                  child: Text(_buttonLabel),
-                ),
+                ElevatedButton(onPressed: _submit, child: Text(_buttonLabel)),
               ],
             ),
           ),
@@ -213,7 +241,7 @@ class _AuthScreenState extends State<AuthScreen> {
       children: [
         card(
           selected: !_isOng,
-          onTap: () => setState(() => _isOng = false),
+          onTap: () => _selectRole(false),
           icon: Icons.person_outline,
           title: 'Adotante',
           subtitle: 'Quero adotar um animal',
@@ -221,7 +249,7 @@ class _AuthScreenState extends State<AuthScreen> {
         const SizedBox(width: 12),
         card(
           selected: _isOng,
-          onTap: () => setState(() => _isOng = true),
+          onTap: () => _selectRole(true),
           icon: Icons.apartment_outlined,
           title: 'Abrigo / ONG',
           subtitle: 'Represento uma organização',
@@ -237,12 +265,14 @@ class _AuthScreenState extends State<AuthScreen> {
         AppTextField(
           label: 'E-mail',
           hint: 'voce@email.com',
+          controller: _emailCtrl,
           keyboardType: TextInputType.emailAddress,
           validator: _emailValidator,
         ),
         PasswordField(
           label: 'Senha',
           hint: 'Sua senha',
+          controller: _passCtrl,
           validator: (v) =>
               (v == null || v.isEmpty) ? 'Campo obrigatório' : null,
         ),
@@ -264,6 +294,7 @@ class _AuthScreenState extends State<AuthScreen> {
         AppTextField(
           label: 'E-mail',
           hint: 'voce@email.com',
+          controller: _emailCtrl,
           keyboardType: TextInputType.emailAddress,
           validator: _emailValidator,
         ),
@@ -343,6 +374,7 @@ class _AuthScreenState extends State<AuthScreen> {
       AppTextField(
         label: 'E-mail',
         hint: 'contato@suaong.org',
+        controller: _emailCtrl,
         keyboardType: TextInputType.emailAddress,
         validator: _emailValidator,
       ),
@@ -363,8 +395,8 @@ class _AuthScreenState extends State<AuthScreen> {
   }
 
   Widget _terms() => CheckRow(
-        text: 'Li e concordo com os Termos de Uso e a Política de Privacidade',
-        value: _acceptTerms,
-        onChanged: (v) => setState(() => _acceptTerms = v),
-      );
+    text: 'Li e concordo com os Termos de Uso e a Política de Privacidade',
+    value: _acceptTerms,
+    onChanged: (v) => setState(() => _acceptTerms = v),
+  );
 }

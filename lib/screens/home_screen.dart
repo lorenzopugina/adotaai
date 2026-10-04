@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../app_session.dart';
 import '../models/pet.dart';
 import '../routes.dart';
 import '../theme/app_theme.dart';
@@ -11,8 +12,15 @@ class HomeScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final session = AppSessionScope.of(context);
+
     return Scaffold(
-      appBar: const AdotaAppBar(actionLabel: 'Entrar'),
+      appBar: AdotaAppBar(
+        actionLabel: 'Entrar',
+        onAction: session.isLoggedIn
+            ? null
+            : () => Navigator.of(context).pushNamed(AppRoutes.auth),
+      ),
       drawer: const AppNavigationDrawer(),
       body: SingleChildScrollView(
         child: Column(
@@ -36,6 +44,9 @@ class _Hero extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final session = AppSessionScope.of(context);
+    final canAdopt = session.role != AuthRole.shelter;
+
     return Padding(
       padding: const EdgeInsets.fromLTRB(24, 16, 24, 28),
       child: Column(
@@ -94,11 +105,19 @@ class _Hero extends StatelessWidget {
                 child: const Text('Ver todos os animais'),
               ),
               OutlinedButton(
-                onPressed: () => Navigator.of(context).pushNamed(
-                  AppRoutes.auth,
-                  arguments: AuthRole.adopter,
+                onPressed: canAdopt
+                    ? () => Navigator.of(context).pushNamed(
+                        session.role == AuthRole.adopter
+                            ? AppRoutes.interest
+                            : AppRoutes.auth,
+                        arguments: session.role == AuthRole.adopter
+                            ? null
+                            : AuthRole.adopter,
+                      )
+                    : null,
+                child: Text(
+                  canAdopt ? 'Quero adotar' : 'Indisponível para abrigos',
                 ),
-                child: const Text('Quero adotar'),
               ),
             ],
           ),
@@ -123,18 +142,18 @@ class _Stats extends StatelessWidget {
   const _Stats();
 
   Widget _item(String value, String label) => Expanded(
-        child: Column(
-          children: [
-            Text(value, style: AppText.display(30, color: AppColors.terracotta)),
-            const SizedBox(height: 4),
-            Text(
-              label,
-              textAlign: TextAlign.center,
-              style: AppText.body(12, color: AppColors.sand),
-            ),
-          ],
+    child: Column(
+      children: [
+        Text(value, style: AppText.display(30, color: AppColors.terracotta)),
+        const SizedBox(height: 4),
+        Text(
+          label,
+          textAlign: TextAlign.center,
+          style: AppText.body(12, color: AppColors.sand),
         ),
-      );
+      ],
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -159,6 +178,9 @@ class _ShelterCta extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final session = AppSessionScope.of(context);
+    final canRegister = session.role != AuthRole.adopter;
+
     return Padding(
       padding: const EdgeInsets.fromLTRB(24, 32, 24, 8),
       child: Container(
@@ -193,12 +215,21 @@ class _ShelterCta extends StatelessWidget {
             ),
             const SizedBox(height: 22),
             ElevatedButton(
-              onPressed: () =>
-                  Navigator.of(context).pushNamed(
-                    AppRoutes.auth,
-                    arguments: AuthRole.shelter,
-                  ),
-              child: const Text('Cadastrar animal para adoção'),
+              onPressed: canRegister
+                  ? () => Navigator.of(context).pushNamed(
+                      session.role == AuthRole.shelter
+                          ? AppRoutes.registerPet
+                          : AppRoutes.auth,
+                      arguments: session.role == AuthRole.shelter
+                          ? null
+                          : AuthRole.shelter,
+                    )
+                  : null,
+              child: Text(
+                canRegister
+                    ? 'Cadastrar animal para adoção'
+                    : 'Indisponível para adotantes',
+              ),
             ),
           ],
         ),
@@ -247,44 +278,41 @@ class _HowItWorks extends StatelessWidget {
   const _HowItWorks();
 
   Widget _step(int n, String title, String desc) => Padding(
-        padding: const EdgeInsets.only(bottom: 18),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Container(
-              width: 36,
-              height: 36,
-              alignment: Alignment.center,
-              decoration: const BoxDecoration(
-                color: AppColors.terracotta,
-                shape: BoxShape.circle,
-              ),
-              child: Text(
-                '$n',
-                style: AppText.display(16, color: Colors.white),
-              ),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(title, style: AppText.body(16, weight: FontWeight.w800)),
-                  const SizedBox(height: 2),
-                  Text(
-                    desc,
-                    style: AppText.body(
-                      13.5,
-                      color: AppColors.brownSoft,
-                      height: 1.4,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
+    padding: const EdgeInsets.only(bottom: 18),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          width: 36,
+          height: 36,
+          alignment: Alignment.center,
+          decoration: const BoxDecoration(
+            color: AppColors.terracotta,
+            shape: BoxShape.circle,
+          ),
+          child: Text('$n', style: AppText.display(16, color: Colors.white)),
         ),
-      );
+        const SizedBox(width: 14),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: AppText.body(16, weight: FontWeight.w800)),
+              const SizedBox(height: 2),
+              Text(
+                desc,
+                style: AppText.body(
+                  13.5,
+                  color: AppColors.brownSoft,
+                  height: 1.4,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -297,12 +325,21 @@ class _HowItWorks extends StatelessWidget {
         children: [
           Text('Como funciona', style: AppText.display(28)),
           const SizedBox(height: 22),
-          _step(1, 'Navegue livremente',
-              'Veja os animais disponíveis sem precisar criar conta.'),
-          _step(2, 'Demonstre interesse',
-              'Preencha seus dados e conte por que quer adotar.'),
-          _step(3, 'O abrigo entra em contato',
-              'A organização analisa seu perfil e fala com você.'),
+          _step(
+            1,
+            'Navegue livremente',
+            'Veja os animais disponíveis sem precisar criar conta.',
+          ),
+          _step(
+            2,
+            'Demonstre interesse',
+            'Preencha seus dados e conte por que quer adotar.',
+          ),
+          _step(
+            3,
+            'O abrigo entra em contato',
+            'A organização analisa seu perfil e fala com você.',
+          ),
         ],
       ),
     );

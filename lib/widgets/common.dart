@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../app_session.dart';
 import '../routes.dart';
 import '../theme/app_theme.dart';
 
@@ -31,6 +32,10 @@ class AppNavigationDrawer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final session = AppSessionScope.of(context);
+    final isAdopter = session.role == AuthRole.adopter;
+    final isShelter = session.role == AuthRole.shelter;
+
     return Drawer(
       backgroundColor: AppColors.cream,
       child: SafeArea(
@@ -56,27 +61,50 @@ class AppNavigationDrawer extends StatelessWidget {
             ListTile(
               leading: const Icon(Icons.favorite_border),
               title: const Text('Quero adotar'),
-              onTap: () => _go(
-                context,
-                AppRoutes.auth,
-                arguments: AuthRole.adopter,
-              ),
+              enabled: !isShelter,
+              onTap: isShelter
+                  ? null
+                  : () => _go(
+                      context,
+                      session.isLoggedIn
+                          ? AppRoutes.interest
+                          : AppRoutes.auth,
+                      arguments:
+                          session.isLoggedIn ? null : AuthRole.adopter,
+                    ),
             ),
             ListTile(
               leading: const Icon(Icons.add_business_outlined),
               title: const Text('Cadastrar animal'),
-              onTap: () => _go(
-                context,
-                AppRoutes.auth,
-                arguments: AuthRole.shelter,
-              ),
+              enabled: !isAdopter,
+              onTap: isAdopter
+                  ? null
+                  : () => _go(
+                      context,
+                      session.isLoggedIn
+                          ? AppRoutes.registerPet
+                          : AppRoutes.auth,
+                      arguments:
+                          session.isLoggedIn ? null : AuthRole.shelter,
+                    ),
             ),
             const Divider(indent: 16, endIndent: 16),
-            ListTile(
-              leading: const Icon(Icons.person_outline),
-              title: const Text('Entrar / Criar conta'),
-              onTap: () => _go(context, AppRoutes.auth),
-            ),
+            if (session.isLoggedIn)
+              ListTile(
+                leading: const Icon(Icons.logout),
+                title: const Text('Sair'),
+                onTap: () {
+                  session.logout();
+                  Navigator.of(context).pop();
+                  showAppSnack(context, 'Você saiu da conta');
+                },
+              )
+            else
+              ListTile(
+                leading: const Icon(Icons.person_outline),
+                title: const Text('Entrar / Criar conta'),
+                onTap: () => _go(context, AppRoutes.auth),
+              ),
           ],
         ),
       ),
@@ -118,6 +146,8 @@ class AdotaAppBar extends StatelessWidget implements PreferredSizeWidget {
 
   @override
   Widget build(BuildContext context) {
+    final session = AppSessionScope.of(context);
+
     return AppBar(
       automaticallyImplyLeading: true,
       titleSpacing: 20,
@@ -127,12 +157,30 @@ class AdotaAppBar extends StatelessWidget implements PreferredSizeWidget {
         child: const AppLogo(),
       ),
       actions: [
-        TextButton.icon(
-          onPressed: onAction ??
-              () => Navigator.of(context).pushNamed(AppRoutes.auth),
-          icon: const Icon(Icons.person_outline, size: 18),
-          label: Text(actionLabel),
-        ),
+        if (session.isLoggedIn)
+          PopupMenuButton<String>(
+            tooltip: 'Perfil',
+            icon: const Icon(Icons.account_circle_outlined),
+            onSelected: (value) {
+              if (value == 'logout') {
+                session.logout();
+                showAppSnack(context, 'Você saiu da conta');
+              }
+            },
+            itemBuilder: (context) => const [
+              PopupMenuItem(
+                value: 'logout',
+                child: Text('Sair'),
+              ),
+            ],
+          )
+        else
+          TextButton.icon(
+            onPressed: onAction ??
+                () => Navigator.of(context).pushNamed(AppRoutes.auth),
+            icon: const Icon(Icons.person_outline, size: 18),
+            label: Text(actionLabel),
+          ),
         const SizedBox(width: 12),
       ],
     );
