@@ -106,6 +106,7 @@ class _RegisterPetScreenState extends State<RegisterPetScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      drawer: const AppNavigationDrawer(),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(24, 8, 24, 32),
@@ -114,7 +115,8 @@ class _RegisterPetScreenState extends State<RegisterPetScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const BackLink(),
+              const AppMenuButton(),
+              const BackLink(),
                 const SizedBox(height: 8),
                 _header(),
                 const SizedBox(height: 28),

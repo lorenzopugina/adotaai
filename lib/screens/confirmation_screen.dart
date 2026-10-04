@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../routes.dart';
 import '../theme/app_theme.dart';
+import '../widgets/common.dart';
 import '../widgets/pet_image.dart';
 
 enum ConfirmationType { interestSent, petRegistered }
@@ -24,8 +25,8 @@ class ConfirmationScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final args = (ModalRoute.of(context)?.settings.arguments
-            as ConfirmationArgs?) ??
+    final args =
+        (ModalRoute.of(context)?.settings.arguments as ConfirmationArgs?) ??
         const ConfirmationArgs(
           type: ConfirmationType.interestSent,
           petName: 'Caramelo',
@@ -34,7 +35,9 @@ class ConfirmationScreen extends StatelessWidget {
 
     final isInterest = args.type == ConfirmationType.interestSent;
 
-    final title = isInterest ? 'Seu interesse foi enviado!' : 'Animal cadastrado!';
+    final title = isInterest
+        ? 'Seu interesse foi enviado!'
+        : 'Animal cadastrado!';
 
     final steps = isInterest
         ? const [
@@ -51,15 +54,20 @@ class ConfirmationScreen extends StatelessWidget {
     final bodyStyle = AppText.body(15, color: AppColors.brownSoft, height: 1.6);
 
     return Scaffold(
+      drawer: const AppNavigationDrawer(),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(28, 32, 28, 32),
           child: Column(
             children: [
+              const AppMenuButton(),
               _successIcon(),
               const SizedBox(height: 28),
-              Text(title,
-                  textAlign: TextAlign.center, style: AppText.display(34)),
+              Text(
+                title,
+                textAlign: TextAlign.center,
+                style: AppText.display(34),
+              ),
               const SizedBox(height: 14),
               Text.rich(
                 TextSpan(
@@ -103,8 +111,9 @@ class ConfirmationScreen extends StatelessWidget {
               SizedBox(
                 width: double.infinity,
                 child: ElevatedButton(
-                  onPressed: () => Navigator.of(context)
-                      .pushNamedAndRemoveUntil(AppRoutes.home, (_) => false),
+                  onPressed: () => Navigator.of(
+                    context,
+                  ).pushNamedAndRemoveUntil(AppRoutes.home, (_) => false),
                   child: const Text('Voltar para a tela inicial'),
                 ),
               ),

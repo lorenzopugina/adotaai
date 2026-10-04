@@ -21,6 +21,87 @@ class AppLogo extends StatelessWidget {
   }
 }
 
+class AppNavigationDrawer extends StatelessWidget {
+  const AppNavigationDrawer({super.key});
+
+  void _go(BuildContext context, String route, {Object? arguments}) {
+    Navigator.of(context).pop();
+    Navigator.of(context).pushNamed(route, arguments: arguments);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Drawer(
+      backgroundColor: AppColors.cream,
+      child: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.symmetric(vertical: 16),
+          children: [
+            const Padding(
+              padding: EdgeInsets.fromLTRB(24, 8, 24, 24),
+              child: AppLogo(size: 26),
+            ),
+            ListTile(
+              leading: const Icon(Icons.home_outlined),
+              title: const Text('Início'),
+              onTap: () => Navigator.of(context)
+                  .pushNamedAndRemoveUntil(AppRoutes.home, (_) => false),
+            ),
+            ListTile(
+              leading: const Icon(Icons.pets_outlined),
+              title: const Text('Ver animais'),
+              onTap: () => _go(context, AppRoutes.pets),
+            ),
+            const Divider(indent: 16, endIndent: 16),
+            ListTile(
+              leading: const Icon(Icons.favorite_border),
+              title: const Text('Quero adotar'),
+              onTap: () => _go(
+                context,
+                AppRoutes.auth,
+                arguments: AuthRole.adopter,
+              ),
+            ),
+            ListTile(
+              leading: const Icon(Icons.add_business_outlined),
+              title: const Text('Cadastrar animal'),
+              onTap: () => _go(
+                context,
+                AppRoutes.auth,
+                arguments: AuthRole.shelter,
+              ),
+            ),
+            const Divider(indent: 16, endIndent: 16),
+            ListTile(
+              leading: const Icon(Icons.person_outline),
+              title: const Text('Entrar / Criar conta'),
+              onTap: () => _go(context, AppRoutes.auth),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class AppMenuButton extends StatelessWidget {
+  const AppMenuButton({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Builder(
+        builder: (context) => IconButton(
+          tooltip: 'Abrir menu',
+          icon: const Icon(Icons.menu),
+          onPressed: () => Scaffold.of(context).openDrawer(),
+        ),
+      ),
+    );
+  }
+}
+
 /// AppBar com logo à esquerda e ação (Entrar / Minha conta) à direita.
 class AdotaAppBar extends StatelessWidget implements PreferredSizeWidget {
   const AdotaAppBar({
@@ -38,7 +119,7 @@ class AdotaAppBar extends StatelessWidget implements PreferredSizeWidget {
   @override
   Widget build(BuildContext context) {
     return AppBar(
-      automaticallyImplyLeading: false,
+      automaticallyImplyLeading: true,
       titleSpacing: 20,
       title: InkWell(
         onTap: () => Navigator.of(context)
