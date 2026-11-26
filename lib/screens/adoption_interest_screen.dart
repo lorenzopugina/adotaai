@@ -1,4 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+
+import '../bloc/auth_bloc.dart';
+import '../bloc/interest_bloc.dart';
+import '../models/interest.dart';
 import '../models/pet.dart';
 import '../routes.dart';
 import '../theme/app_theme.dart';
@@ -26,6 +31,16 @@ class _AdoptionInterestScreenState extends State<AdoptionInterestScreen> {
   bool _condoAllowsPets = false;
   bool _contactByWhatsapp = true;
   bool _acceptTerms = false;
+  bool _sending = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // Usa os dados do usuário logado (cada usuário vê o seu perfil).
+    final user = context.read<AuthBloc>().state.user;
+    _nameCtrl.text = user?.name ?? '';
+    _phoneCtrl.text = user?.phone ?? '';
+  }
 
   @override
   void dispose() {
@@ -82,7 +97,11 @@ class _AdoptionInterestScreenState extends State<AdoptionInterestScreen> {
               Text(
                 'Seus dados serão enviados para ${pet.shelter}. Você poderá ser contatado em breve.',
                 textAlign: TextAlign.center,
-                style: AppText.body(14, color: AppColors.brownSoft, height: 1.5),
+                style: AppText.body(
+                  14,
+                  color: AppColors.brownSoft,
+                  height: 1.5,
+                ),
               ),
               const SizedBox(height: 22),
               Row(
@@ -107,110 +126,183 @@ class _AdoptionInterestScreenState extends State<AdoptionInterestScreen> {
         ),
       ),
     );
+    if (confirmed != true || !mounted) return;
 
-    if (confirmed == true && mounted) {
-      Navigator.of(context).pushReplacementNamed(
-        AppRoutes.confirmation,
-        arguments: ConfirmationArgs(
-          type: ConfirmationType.interestSent,
-          petName: pet.name,
-          shelter: pet.shelter,
-          imageUrl: pet.imageUrl,
-        ),
-      );
-    }
+    final user = context.read<AuthBloc>().state.user!;
+    final interest = Interest(
+      petId: pet.id,
+      petName: pet.name,
+      shelter: pet.shelter,
+      ownerId: pet.ownerId,
+      adopterId: user.uid,
+      adopterName: _nameCtrl.text.trim(),
+      phone: _phoneCtrl.text.trim(),
+      address: _addressCtrl.text.trim(),
+      housing: _housing == 0 ? 'Casa' : 'Apartamento',
+      hadPets: _hadPets!,
+      hoursAtHome: _hoursAtHome.round(),
+      condoAllowsPets: _housing == 1 && _condoAllowsPets,
+      contactByWhatsapp: _contactByWhatsapp,
+      reason: _reasonCtrl.text.trim(),
+    );
+
+    setState(() => _sending = true);
+    context.read<InterestBloc>().add(InterestSent(interest));
   }
 
   @override
   Widget build(BuildContext context) {
-    final pet =
-        (ModalRoute.of(context)?.settings.arguments as Pet?) ?? mockPets.first;
-
-    return Scaffold(
-      drawer: const AppNavigationDrawer(),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(24, 8, 24, 32),
-          child: Form(
-            key: _formKey,
+    final arg = ModalRoute.of(context)?.settings.arguments;
+    if (arg is! Pet) {
+      return Scaffold(
+        appBar: const AdotaAppBar(),
+        drawer: const AppNavigationDrawer(),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(32),
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
               children: [
-              const AppMenuButton(),
-              const BackLink(),
-                const SizedBox(height: 8),
-                _petHeader(pet),
-                const SizedBox(height: 28),
-                Text('Seus dados de contato', style: AppText.display(30)),
-                const SizedBox(height: 8),
                 Text(
-                  'Preencha as informações abaixo. O abrigo vai analisar seu perfil e entrar em contato com você.',
-                  style: AppText.body(14, color: AppColors.brownSoft, height: 1.5),
-                ),
-                const SizedBox(height: 24),
-                AppTextField(
-                  label: 'Nome completo',
-                  hint: 'Maria Oliveira Santos',
-                  controller: _nameCtrl,
-                ),
-                AppTextField(
-                  label: 'Telefone / WhatsApp',
-                  hint: '(11) 99999-0000',
-                  keyboardType: TextInputType.phone,
-                  controller: _phoneCtrl,
-                ),
-                AppTextField(
-                  label: 'Endereço (Cidade / Bairro)',
-                  hint: 'São Paulo — Vila Madalena',
-                  controller: _addressCtrl,
-                ),
-                const FieldLabel('Tipo de moradia', isRequired: true),
-                const SizedBox(height: 8),
-                _housingSelector(),
-                if (_housing == 1) ...[
-                  const SizedBox(height: 12),
-                  SwitchRow(
-                    title: 'Meu condomínio permite animais',
-                    subtitle: 'O abrigo pode pedir um comprovante',
-                    value: _condoAllowsPets,
-                    onChanged: (v) => setState(() => _condoAllowsPets = v),
-                  ),
-                ],
-                const SizedBox(height: 16),
-                const FieldLabel('Já teve outros animais de estimação?',
-                    isRequired: true),
-                const SizedBox(height: 8),
-                _yesNoSelector(),
-                const SizedBox(height: 20),
-                _hoursSlider(),
-                AppTextField(
-                  label: 'Por que você quer adotar ${pet.name}?',
-                  hint:
-                      'Conte um pouco sobre você e por que ${pet.name} seria um bom companheiro...',
-                  maxLines: 4,
-                  controller: _reasonCtrl,
-                ),
-                SwitchRow(
-                  title: 'Posso ser contatado pelo WhatsApp',
-                  subtitle: 'Se desligado, o abrigo usará o e-mail',
-                  value: _contactByWhatsapp,
-                  onChanged: (v) => setState(() => _contactByWhatsapp = v),
-                ),
-                CheckRow(
-                  text:
-                      'Li e concordo com o termo de adoção responsável (cuidar, vacinar e nunca abandonar).',
-                  value: _acceptTerms,
-                  onChanged: (v) => setState(() => _acceptTerms = v),
+                  'Escolha um animal primeiro',
+                  style: AppText.display(24),
+                  textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 16),
-                SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton(
-                    onPressed: () => _submit(pet),
-                    child: const Text('Enviar interesse'),
+                ElevatedButton(
+                  onPressed: () => Navigator.of(context).pushReplacementNamed(
+                    AppRoutes.pets,
+                    arguments: PetStatus.available,
                   ),
+                  child: const Text('Ver animais disponíveis'),
                 ),
               ],
+            ),
+          ),
+        ),
+      );
+    }
+    final pet = arg;
+
+    return BlocListener<InterestBloc, InterestState>(
+      listenWhen: (prev, curr) => prev.op != curr.op,
+      listener: (context, state) {
+        if (!_sending) return;
+        if (state.op == InterestOp.saved) {
+          Navigator.of(context).pushReplacementNamed(
+            AppRoutes.confirmation,
+            arguments: ConfirmationArgs(
+              type: ConfirmationType.interestSent,
+              petName: pet.name,
+              shelter: pet.shelter,
+              photo: pet.photo,
+            ),
+          );
+        } else if (state.op == InterestOp.failed) {
+          setState(() => _sending = false);
+          showAppSnack(context, state.error ?? 'Erro ao enviar o interesse.');
+        }
+      },
+      child: Scaffold(
+        drawer: const AppNavigationDrawer(),
+        body: SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(24, 8, 24, 32),
+            child: Form(
+              key: _formKey,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const AppMenuButton(),
+                  const BackLink(),
+                  const SizedBox(height: 8),
+                  _petHeader(pet),
+                  const SizedBox(height: 28),
+                  Text('Seus dados de contato', style: AppText.display(30)),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Preencha as informações abaixo. O abrigo vai analisar seu perfil e entrar em contato com você.',
+                    style: AppText.body(
+                      14,
+                      color: AppColors.brownSoft,
+                      height: 1.5,
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                  AppTextField(
+                    label: 'Nome completo',
+                    hint: 'Maria Oliveira Santos',
+                    controller: _nameCtrl,
+                  ),
+                  AppTextField(
+                    label: 'Telefone / WhatsApp',
+                    hint: '(11) 99999-0000',
+                    keyboardType: TextInputType.phone,
+                    controller: _phoneCtrl,
+                  ),
+                  AppTextField(
+                    label: 'Endereço (Cidade / Bairro)',
+                    hint: 'São Paulo — Vila Madalena',
+                    controller: _addressCtrl,
+                  ),
+                  const FieldLabel('Tipo de moradia', isRequired: true),
+                  const SizedBox(height: 8),
+                  _housingSelector(),
+                  if (_housing == 1) ...[
+                    const SizedBox(height: 12),
+                    SwitchRow(
+                      title: 'Meu condomínio permite animais',
+                      subtitle: 'O abrigo pode pedir um comprovante',
+                      value: _condoAllowsPets,
+                      onChanged: (v) => setState(() => _condoAllowsPets = v),
+                    ),
+                  ],
+                  const SizedBox(height: 16),
+                  const FieldLabel(
+                    'Já teve outros animais de estimação?',
+                    isRequired: true,
+                  ),
+                  const SizedBox(height: 8),
+                  _yesNoSelector(),
+                  const SizedBox(height: 20),
+                  _hoursSlider(),
+                  AppTextField(
+                    label: 'Por que você quer adotar ${pet.name}?',
+                    hint:
+                        'Conte um pouco sobre você e por que ${pet.name} seria um bom companheiro...',
+                    maxLines: 4,
+                    controller: _reasonCtrl,
+                  ),
+                  SwitchRow(
+                    title: 'Posso ser contatado pelo WhatsApp',
+                    subtitle: 'Se desligado, o abrigo usará o e-mail',
+                    value: _contactByWhatsapp,
+                    onChanged: (v) => setState(() => _contactByWhatsapp = v),
+                  ),
+                  CheckRow(
+                    text: 'Li e concordo com o termo de adoção responsável (cuidar, vacinar e nunca abandonar).',
+                    value: _acceptTerms,
+                    onChanged: (v) => setState(() => _acceptTerms = v),
+                  ),
+                  const SizedBox(height: 16),
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton(
+                      onPressed: _sending ? null : () => _submit(pet),
+                      child: _sending
+                          ? const SizedBox(
+                              width: 22,
+                              height: 22,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2.5,
+                                color: Colors.white,
+                              ),
+                            )
+                          : const Text('Enviar interesse'),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -234,13 +326,13 @@ class _AdoptionInterestScreenState extends State<AdoptionInterestScreen> {
       ),
       child: Row(
         children: [
-          // 👉 Foto do pet: vem de `pet.imageUrl`
           PetImage(
-            source: pet.imageUrl,
+            source: pet.photo,
+            emoji: pet.type.emoji,
             width: 64,
             height: 64,
             borderRadius: BorderRadius.circular(14),
-            iconSize: 24,
+            iconSize: 28,
           ),
           const SizedBox(width: 14),
           Expanded(
@@ -271,25 +363,25 @@ class _AdoptionInterestScreenState extends State<AdoptionInterestScreen> {
 
   Widget _housingSelector() {
     Widget option(int index, IconData icon, String label) => Expanded(
-          child: OptionCard(
-            selected: _housing == index,
-            onTap: () => setState(() => _housing = index),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(
-                  icon,
-                  size: 18,
-                  color: _housing == index
-                      ? AppColors.terracotta
-                      : AppColors.brownSoft,
-                ),
-                const SizedBox(width: 8),
-                Text(label, style: AppText.body(14, weight: FontWeight.w700)),
-              ],
+      child: OptionCard(
+        selected: _housing == index,
+        onTap: () => setState(() => _housing = index),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              icon,
+              size: 18,
+              color: _housing == index
+                  ? AppColors.terracotta
+                  : AppColors.brownSoft,
             ),
-          ),
-        );
+            const SizedBox(width: 8),
+            Text(label, style: AppText.body(14, weight: FontWeight.w700)),
+          ],
+        ),
+      ),
+    );
 
     return Row(
       children: [
@@ -302,15 +394,14 @@ class _AdoptionInterestScreenState extends State<AdoptionInterestScreen> {
 
   Widget _yesNoSelector() {
     Widget option(bool value, String label) => Expanded(
-          child: OptionCard(
-            selected: _hadPets == value,
-            onTap: () => setState(() => _hadPets = value),
-            child: Center(
-              child: Text(label,
-                  style: AppText.body(14, weight: FontWeight.w700)),
-            ),
-          ),
-        );
+      child: OptionCard(
+        selected: _hadPets == value,
+        onTap: () => setState(() => _hadPets = value),
+        child: Center(
+          child: Text(label, style: AppText.body(14, weight: FontWeight.w700)),
+        ),
+      ),
+    );
 
     return Row(
       children: [

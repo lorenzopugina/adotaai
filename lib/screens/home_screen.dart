@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
-import '../app_session.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+
+import '../bloc/auth_bloc.dart';
+import '../bloc/pets_bloc.dart';
+import '../models/app_user.dart';
 import '../models/pet.dart';
 import '../routes.dart';
 import '../theme/app_theme.dart';
@@ -12,15 +16,8 @@ class HomeScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final session = AppSessionScope.of(context);
-
     return Scaffold(
-      appBar: AdotaAppBar(
-        actionLabel: 'Entrar',
-        onAction: session.isLoggedIn
-            ? null
-            : () => Navigator.of(context).pushNamed(AppRoutes.auth),
-      ),
+      appBar: const AdotaAppBar(),
       drawer: const AppNavigationDrawer(),
       body: SingleChildScrollView(
         child: Column(
@@ -44,8 +41,8 @@ class _Hero extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final session = AppSessionScope.of(context);
-    final canAdopt = session.role != AuthRole.shelter;
+    final user = context.watch<AuthBloc>().state.user;
+    final canAdopt = user?.role != AuthRole.shelter;
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(24, 16, 24, 28),
@@ -105,15 +102,17 @@ class _Hero extends StatelessWidget {
                 child: const Text('Ver todos os animais'),
               ),
               OutlinedButton(
+                // visitante -> login | adotante -> lista de disponíveis
                 onPressed: canAdopt
-                    ? () => Navigator.of(context).pushNamed(
-                        session.role == AuthRole.adopter
-                            ? AppRoutes.interest
-                            : AppRoutes.auth,
-                        arguments: session.role == AuthRole.adopter
-                            ? null
-                            : AuthRole.adopter,
-                      )
+                    ? () => user == null
+                          ? Navigator.of(context).pushNamed(
+                              AppRoutes.auth,
+                              arguments: AuthRole.adopter,
+                            )
+                          : Navigator.of(context).pushNamed(
+                              AppRoutes.pets,
+                              arguments: PetStatus.available,
+                            )
                     : null,
                 child: Text(
                   canAdopt ? 'Quero adotar' : 'Indisponível para abrigos',
@@ -122,14 +121,11 @@ class _Hero extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 28),
-          // 👉 Imagem principal: passe `source:` quando tiver a foto
           const AspectRatio(
             aspectRatio: 1.05,
             child: PetImage(
               source: 'assets/images/hero.jpg',
               borderRadius: BorderRadius.all(Radius.circular(28)),
-              label: 'Imagem principal (hero)',
-              iconSize: 64,
             ),
           ),
         ],
@@ -138,6 +134,7 @@ class _Hero extends StatelessWidget {
   }
 }
 
+/// Números REAIS, calculados a partir dos animais do Firestore.
 class _Stats extends StatelessWidget {
   const _Stats();
 
@@ -157,6 +154,10 @@ class _Stats extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final pets = context.watch<PetsBloc>().state.pets;
+    final available = pets.where((p) => p.status == PetStatus.available).length;
+    final inProcess = pets.where((p) => p.status == PetStatus.inProcess).length;
+
     return Container(
       width: double.infinity,
       color: AppColors.brown,
@@ -164,9 +165,9 @@ class _Stats extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _item('120+', 'Animais disponíveis'),
-          _item('18', 'Abrigos parceiros'),
-          _item('2.400+', 'Adoções realizadas'),
+          _item('$available', 'Animais disponíveis'),
+          _item('$inProcess', 'Em processo de adoção'),
+          _item('${pets.length}', 'Animais cadastrados'),
         ],
       ),
     );
@@ -178,8 +179,8 @@ class _ShelterCta extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final session = AppSessionScope.of(context);
-    final canRegister = session.role != AuthRole.adopter;
+    final user = context.watch<AuthBloc>().state.user;
+    final canRegister = user?.role != AuthRole.adopter;
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(24, 32, 24, 8),
@@ -215,15 +216,14 @@ class _ShelterCta extends StatelessWidget {
             ),
             const SizedBox(height: 22),
             ElevatedButton(
+              // visitante -> login (como abrigo) | abrigo -> cadastro
               onPressed: canRegister
-                  ? () => Navigator.of(context).pushNamed(
-                      session.role == AuthRole.shelter
-                          ? AppRoutes.registerPet
-                          : AppRoutes.auth,
-                      arguments: session.role == AuthRole.shelter
-                          ? null
-                          : AuthRole.shelter,
-                    )
+                  ? () => user == null
+                        ? Navigator.of(context).pushNamed(
+                            AppRoutes.auth,
+                            arguments: AuthRole.shelter,
+                          )
+                        : Navigator.of(context).pushNamed(AppRoutes.registerPet)
                   : null,
               child: Text(
                 canRegister
@@ -243,7 +243,13 @@ class _Featured extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final featured = mockPets.take(3).toList();
+    final state = context.watch<PetsBloc>().state;
+    // Animais marcados como "destaque" aparecem primeiro.
+    final featured = [
+      ...state.pets.where((p) => p.highlight),
+      ...state.pets.where((p) => !p.highlight),
+    ].take(3).toList();
+
     return Padding(
       padding: const EdgeInsets.fromLTRB(24, 40, 24, 12),
       child: Column(
@@ -261,7 +267,21 @@ class _Featured extends StatelessWidget {
           const SizedBox(height: 6),
           Text('Pets esperando por você', style: AppText.display(30)),
           const SizedBox(height: 20),
-          for (final pet in featured) PetCard(pet: pet),
+          if (state.loading)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 24),
+              child: Center(child: CircularProgressIndicator()),
+            )
+          else if (featured.isEmpty)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 16),
+              child: Text(
+                state.error ?? 'Ainda não há animais cadastrados. Quando um abrigo cadastrar, eles aparecem aqui.',
+                style: AppText.body(14, color: AppColors.brownSoft),
+              ),
+            )
+          else
+            for (final pet in featured) PetCard(pet: pet),
           Center(
             child: TextButton(
               onPressed: () => Navigator.of(context).pushNamed(AppRoutes.pets),

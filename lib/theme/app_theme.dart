@@ -20,13 +20,12 @@ class AppText {
     Color color = AppColors.brown,
     FontWeight weight = FontWeight.w800,
     double height = 1.15,
-  }) =>
-      GoogleFonts.fraunces(
-        fontSize: size,
-        fontWeight: weight,
-        color: color,
-        height: height,
-      );
+  }) => GoogleFonts.fraunces(
+    fontSize: size,
+    fontWeight: weight,
+    color: color,
+    height: height,
+  );
 
   /// Fonte de corpo - Nunito
   static TextStyle body(
@@ -35,14 +34,13 @@ class AppText {
     FontWeight weight = FontWeight.w500,
     double? height,
     double? letterSpacing,
-  }) =>
-      GoogleFonts.nunito(
-        fontSize: size,
-        fontWeight: weight,
-        color: color,
-        height: height,
-        letterSpacing: letterSpacing,
-      );
+  }) => GoogleFonts.nunito(
+    fontSize: size,
+    fontWeight: weight,
+    color: color,
+    height: height,
+    letterSpacing: letterSpacing,
+  );
 }
 
 ThemeData buildAppTheme() {
@@ -58,9 +56,9 @@ ThemeData buildAppTheme() {
   );
 
   OutlineInputBorder border(Color c, [double w = 1.2]) => OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: BorderSide(color: c, width: w),
-      );
+    borderRadius: BorderRadius.circular(14),
+    borderSide: BorderSide(color: c, width: w),
+  );
 
   return base.copyWith(
     textTheme: base.textTheme.apply(

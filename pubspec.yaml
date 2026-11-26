@@ -36,6 +36,13 @@ dependencies:
   cupertino_icons: ^1.0.8
   google_fonts: ^8.2.1
 
+  # --- Trabalho 2: Firebase + Bloc ---
+  firebase_core: any
+  firebase_auth: any
+  cloud_firestore: any
+  flutter_bloc: any
+  image_picker: any
+
 dev_dependencies:
   flutter_test:
     sdk: flutter

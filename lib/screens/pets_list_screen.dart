@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+
+import '../bloc/pets_bloc.dart';
 import '../models/pet.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
@@ -17,6 +20,17 @@ class _PetsListScreenState extends State<PetsListScreen> {
   PetType? _type; // null = todos
   PetSize? _size; // null = todos
   PetStatus? _status; // null = todos
+  bool _initialized = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_initialized) return;
+    _initialized = true;
+    // "Quero adotar" abre a lista já filtrada por animais disponíveis.
+    final arg = ModalRoute.of(context)?.settings.arguments;
+    if (arg is PetStatus) _status = arg;
+  }
 
   @override
   void dispose() {
@@ -24,9 +38,9 @@ class _PetsListScreenState extends State<PetsListScreen> {
     super.dispose();
   }
 
-  List<Pet> get _filtered {
+  List<Pet> _filter(List<Pet> all) {
     final q = _query.trim().toLowerCase();
-    return mockPets.where((p) {
+    return all.where((p) {
       if (_type != null && p.type != _type) return false;
       if (_size != null && p.size != _size) return false;
       if (_status != null && p.status != _status) return false;
@@ -41,26 +55,30 @@ class _PetsListScreenState extends State<PetsListScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final pets = _filtered;
-    // índice 0 = cabeçalho + filtros; depois, os cards (ou estado vazio)
-    final itemCount = pets.isEmpty ? 2 : pets.length + 1;
-
     return Scaffold(
-      appBar: const AdotaAppBar(actionLabel: 'Minha conta'),
+      appBar: const AdotaAppBar(),
       drawer: const AppNavigationDrawer(),
-      body: ListView.builder(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
-        itemCount: itemCount,
-        itemBuilder: (context, index) {
-          if (index == 0) return _header(pets.length);
-          if (pets.isEmpty) return _emptyState();
-          return PetCard(pet: pets[index - 1]);
+      body: BlocBuilder<PetsBloc, PetsState>(
+        builder: (context, state) {
+          final pets = _filter(state.pets);
+          // índice 0 = cabeçalho + filtros; depois, os cards (ou aviso)
+          final itemCount = pets.isEmpty ? 2 : pets.length + 1;
+
+          return ListView.builder(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
+            itemCount: itemCount,
+            itemBuilder: (context, index) {
+              if (index == 0) return _header(pets.length, state.loading);
+              if (pets.isEmpty) return _emptyState(state);
+              return PetCard(pet: pets[index - 1]);
+            },
+          );
         },
       ),
     );
   }
 
-  Widget _header(int count) {
+  Widget _header(int count, bool loading) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -70,7 +88,11 @@ class _PetsListScreenState extends State<PetsListScreen> {
         Text('Todos os animais', style: AppText.display(36)),
         const SizedBox(height: 6),
         Text(
-          count == 1 ? '1 animal encontrado' : '$count animais encontrados',
+          loading
+              ? 'Carregando...'
+              : count == 1
+              ? '1 animal encontrado'
+              : '$count animais encontrados',
           style: AppText.body(15, color: AppColors.brownSoft),
         ),
         const SizedBox(height: 18),
@@ -193,7 +215,14 @@ class _PetsListScreenState extends State<PetsListScreen> {
     );
   }
 
-  Widget _emptyState() {
+  Widget _emptyState(PetsState state) {
+    if (state.loading) {
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: 40),
+        child: Center(child: CircularProgressIndicator()),
+      );
+    }
+    final noData = state.pets.isEmpty;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 32),
       child: Column(
@@ -204,24 +233,37 @@ class _PetsListScreenState extends State<PetsListScreen> {
             color: AppColors.terracotta.withOpacity(0.4),
           ),
           const SizedBox(height: 12),
-          Text('Nenhum animal encontrado', style: AppText.display(20)),
+          Text(
+            state.error != null
+                ? 'Não foi possível carregar'
+                : noData
+                ? 'Nenhum animal cadastrado ainda'
+                : 'Nenhum animal encontrado',
+            style: AppText.display(20),
+            textAlign: TextAlign.center,
+          ),
           const SizedBox(height: 6),
           Text(
-            'Tente remover alguns filtros ou buscar por outro nome.',
+            state.error ??
+                (noData
+                    ? 'Quando um abrigo cadastrar animais, eles aparecem aqui.'
+                    : 'Tente remover alguns filtros ou buscar por outro nome.'),
             textAlign: TextAlign.center,
             style: AppText.body(14, color: AppColors.brownSoft),
           ),
-          const SizedBox(height: 16),
-          OutlinedButton(
-            onPressed: () => setState(() {
-              _searchCtrl.clear();
-              _query = '';
-              _type = null;
-              _size = null;
-              _status = null;
-            }),
-            child: const Text('Limpar filtros'),
-          ),
+          if (!noData) ...[
+            const SizedBox(height: 16),
+            OutlinedButton(
+              onPressed: () => setState(() {
+                _searchCtrl.clear();
+                _query = '';
+                _type = null;
+                _size = null;
+                _status = null;
+              }),
+              child: const Text('Limpar filtros'),
+            ),
+          ],
         ],
       ),
     );

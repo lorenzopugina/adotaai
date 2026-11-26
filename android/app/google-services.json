@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "291732993379",
+    "project_id": "adotaai-9cf59",
+    "storage_bucket": "adotaai-9cf59.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:291732993379:android:3ae86b88e8ef69fddc8f56",
+        "android_client_info": {
+          "package_name": "com.example.adotaai"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBog5PjgF2-c9qvQKn1GR7nXtcgeX4PwwA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

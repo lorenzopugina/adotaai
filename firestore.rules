@@ -1,0 +1,30 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Perfil do usuário: só o próprio dono lê/escreve
+    match /users/{uid} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+    }
+
+    // Animais: qualquer pessoa lê; só o abrigo dono cria/edita/exclui
+    match /pets/{petId} {
+      allow read: if true;
+      allow create: if request.auth != null
+                    && request.resource.data.ownerId == request.auth.uid;
+      allow update, delete: if request.auth != null
+                    && resource.data.ownerId == request.auth.uid;
+    }
+
+    // Interesses: o adotante cria/apaga o seu; adotante e abrigo envolvido leem
+    match /interests/{id} {
+      allow create: if request.auth != null
+                    && request.resource.data.adopterId == request.auth.uid;
+      allow read: if request.auth != null
+                    && (resource.data.adopterId == request.auth.uid
+                        || resource.data.ownerId == request.auth.uid);
+      allow delete: if request.auth != null
+                    && resource.data.adopterId == request.auth.uid;
+    }
+  }
+}

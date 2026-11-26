@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../routes.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
@@ -11,13 +12,13 @@ class ConfirmationArgs {
     required this.type,
     required this.petName,
     required this.shelter,
-    this.imageUrl,
+    this.photo,
   });
 
   final ConfirmationType type;
   final String petName;
   final String shelter;
-  final String? imageUrl;
+  final String? photo;
 }
 
 class ConfirmationScreen extends StatelessWidget {
@@ -83,8 +84,7 @@ class ConfirmationScreen extends StatelessWidget {
                             ),
                           ),
                           const TextSpan(
-                            text:
-                                ' vai analisar seu perfil e entrar em contato em breve. Obrigado por ajudar a dar um novo lar a um animal!',
+                            text: ' vai analisar seu perfil e entrar em contato em breve. Obrigado por ajudar a dar um novo lar a um animal!',
                           ),
                         ]
                       : [
@@ -96,8 +96,7 @@ class ConfirmationScreen extends StatelessWidget {
                             ),
                           ),
                           const TextSpan(
-                            text:
-                                ' foi enviado para análise e logo estará visível para adotantes de todo o Brasil. Obrigado por fazer a diferença!',
+                            text: ' foi enviado para análise e logo estará visível para adotantes de todo o Brasil. Obrigado por fazer a diferença!',
                           ),
                         ],
                 ),
@@ -111,9 +110,8 @@ class ConfirmationScreen extends StatelessWidget {
               SizedBox(
                 width: double.infinity,
                 child: ElevatedButton(
-                  onPressed: () => Navigator.of(
-                    context,
-                  ).pushNamedAndRemoveUntil(AppRoutes.home, (_) => false),
+                  onPressed: () => Navigator.of(context)
+                      .pushNamedAndRemoveUntil(AppRoutes.home, (_) => false),
                   child: const Text('Voltar para a tela inicial'),
                 ),
               ),
@@ -192,9 +190,9 @@ class ConfirmationScreen extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          // 👉 Foto do pet: passe `imageUrl` nos ConfirmationArgs
+          // 👉 Foto do pet: passe `photo` nos ConfirmationArgs
           PetImage(
-            source: args.imageUrl,
+            source: args.photo,
             width: 52,
             height: 52,
             borderRadius: BorderRadius.circular(12),

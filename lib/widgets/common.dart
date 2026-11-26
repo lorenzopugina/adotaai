@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import '../app_session.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+
+import '../bloc/auth_bloc.dart';
+import '../models/app_user.dart';
+import '../models/pet.dart';
 import '../routes.dart';
 import '../theme/app_theme.dart';
 
@@ -22,6 +26,13 @@ class AppLogo extends StatelessWidget {
   }
 }
 
+/// Sai da conta (Firebase Auth) e volta para a Home.
+void appLogout(BuildContext context) {
+  context.read<AuthBloc>().add(const AuthLogoutRequested());
+  Navigator.of(context).pushNamedAndRemoveUntil(AppRoutes.home, (_) => false);
+  showAppSnack(context, 'Você saiu da conta');
+}
+
 class AppNavigationDrawer extends StatelessWidget {
   const AppNavigationDrawer({super.key});
 
@@ -32,9 +43,10 @@ class AppNavigationDrawer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final session = AppSessionScope.of(context);
-    final isAdopter = session.role == AuthRole.adopter;
-    final isShelter = session.role == AuthRole.shelter;
+    final user = context.watch<AuthBloc>().state.user;
+    final isLoggedIn = user != null;
+    final isAdopter = user?.role == AuthRole.adopter;
+    final isShelter = user?.role == AuthRole.shelter;
 
     return Drawer(
       backgroundColor: AppColors.cream,
@@ -46,11 +58,20 @@ class AppNavigationDrawer extends StatelessWidget {
               padding: EdgeInsets.fromLTRB(24, 8, 24, 24),
               child: AppLogo(size: 26),
             ),
+            if (user != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
+                child: Text(
+                  'Olá, ${user.displayName}',
+                  style: AppText.body(14, color: AppColors.brownSoft),
+                ),
+              ),
             ListTile(
               leading: const Icon(Icons.home_outlined),
               title: const Text('Início'),
-              onTap: () => Navigator.of(context)
-                  .pushNamedAndRemoveUntil(AppRoutes.home, (_) => false),
+              onTap: () =>
+                  Navigator.of(context)
+                      .pushNamedAndRemoveUntil(AppRoutes.home, (_) => false),
             ),
             ListTile(
               leading: const Icon(Icons.pets_outlined),
@@ -64,14 +85,17 @@ class AppNavigationDrawer extends StatelessWidget {
               enabled: !isShelter,
               onTap: isShelter
                   ? null
-                  : () => _go(
-                      context,
-                      session.isLoggedIn
-                          ? AppRoutes.interest
-                          : AppRoutes.auth,
-                      arguments:
-                          session.isLoggedIn ? null : AuthRole.adopter,
-                    ),
+                  : () => isLoggedIn
+                        ? _go(
+                            context,
+                            AppRoutes.pets,
+                            arguments: PetStatus.available,
+                          )
+                        : _go(
+                            context,
+                            AppRoutes.auth,
+                            arguments: AuthRole.adopter,
+                          ),
             ),
             ListTile(
               leading: const Icon(Icons.add_business_outlined),
@@ -79,27 +103,27 @@ class AppNavigationDrawer extends StatelessWidget {
               enabled: !isAdopter,
               onTap: isAdopter
                   ? null
-                  : () => _go(
-                      context,
-                      session.isLoggedIn
-                          ? AppRoutes.registerPet
-                          : AppRoutes.auth,
-                      arguments:
-                          session.isLoggedIn ? null : AuthRole.shelter,
-                    ),
+                  : () => isLoggedIn
+                        ? _go(context, AppRoutes.registerPet)
+                        : _go(
+                            context,
+                            AppRoutes.auth,
+                            arguments: AuthRole.shelter,
+                          ),
             ),
             const Divider(indent: 16, endIndent: 16),
-            if (session.isLoggedIn)
+            if (isLoggedIn) ...[
+              ListTile(
+                leading: const Icon(Icons.account_circle_outlined),
+                title: Text(isShelter ? 'Meus animais' : 'Meus interesses'),
+                onTap: () => _go(context, AppRoutes.account),
+              ),
               ListTile(
                 leading: const Icon(Icons.logout),
                 title: const Text('Sair'),
-                onTap: () {
-                  session.logout();
-                  Navigator.of(context).pop();
-                  showAppSnack(context, 'Você saiu da conta');
-                },
-              )
-            else
+                onTap: () => appLogout(context),
+              ),
+            ] else
               ListTile(
                 leading: const Icon(Icons.person_outline),
                 title: const Text('Entrar / Criar conta'),
@@ -132,54 +156,51 @@ class AppMenuButton extends StatelessWidget {
 
 /// AppBar com logo à esquerda e ação (Entrar / Minha conta) à direita.
 class AdotaAppBar extends StatelessWidget implements PreferredSizeWidget {
-  const AdotaAppBar({
-    super.key,
-    this.actionLabel = 'Entrar',
-    this.onAction,
-  });
-
-  final String actionLabel;
-  final VoidCallback? onAction;
+  const AdotaAppBar({super.key});
 
   @override
   Size get preferredSize => const Size.fromHeight(60);
 
   @override
   Widget build(BuildContext context) {
-    final session = AppSessionScope.of(context);
+    final user = context.watch<AuthBloc>().state.user;
 
     return AppBar(
       automaticallyImplyLeading: true,
       titleSpacing: 20,
       title: InkWell(
-        onTap: () => Navigator.of(context)
-            .pushNamedAndRemoveUntil(AppRoutes.home, (_) => false),
+        onTap: () =>
+            Navigator.of(context)
+                .pushNamedAndRemoveUntil(AppRoutes.home, (_) => false),
         child: const AppLogo(),
       ),
       actions: [
-        if (session.isLoggedIn)
+        if (user != null)
           PopupMenuButton<String>(
             tooltip: 'Perfil',
             icon: const Icon(Icons.account_circle_outlined),
             onSelected: (value) {
-              if (value == 'logout') {
-                session.logout();
-                showAppSnack(context, 'Você saiu da conta');
+              if (value == 'account') {
+                Navigator.of(context).pushNamed(AppRoutes.account);
+              } else if (value == 'logout') {
+                appLogout(context);
               }
             },
-            itemBuilder: (context) => const [
+            itemBuilder: (context) => [
               PopupMenuItem(
-                value: 'logout',
-                child: Text('Sair'),
+                value: 'account',
+                child: Text(
+                  user.isShelter ? 'Meus animais' : 'Meus interesses',
+                ),
               ),
+              const PopupMenuItem(value: 'logout', child: Text('Sair')),
             ],
           )
         else
           TextButton.icon(
-            onPressed: onAction ??
-                () => Navigator.of(context).pushNamed(AppRoutes.auth),
+            onPressed: () => Navigator.of(context).pushNamed(AppRoutes.auth),
             icon: const Icon(Icons.person_outline, size: 18),
-            label: Text(actionLabel),
+            label: const Text('Entrar'),
           ),
         const SizedBox(width: 12),
       ],
@@ -275,11 +296,12 @@ class AppTextField extends StatelessWidget {
             maxLines: maxLines,
             inputFormatters: inputFormatters,
             style: AppText.body(14.5),
-            validator: validator ??
+            validator:
+                validator ??
                 (isRequired
                     ? (v) => (v == null || v.trim().isEmpty)
-                        ? 'Campo obrigatório'
-                        : null
+                          ? 'Campo obrigatório'
+                          : null
                     : null),
             decoration: InputDecoration(
               hintText: hint,
@@ -370,7 +392,9 @@ class SegmentedSwitch extends StatelessWidget {
                   height: height - 8,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: i == selectedIndex ? Colors.white : Colors.transparent,
+                    color: i == selectedIndex
+                        ? Colors.white
+                        : Colors.transparent,
                     borderRadius: BorderRadius.circular(12),
                     boxShadow: i == selectedIndex
                         ? [
@@ -621,4 +645,11 @@ void showAppSnack(BuildContext context, String message) {
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
     ..showSnackBar(SnackBar(content: Text(message)));
+}
+
+/// dd/mm/aaaa
+String formatDate(DateTime? d) {
+  if (d == null) return '';
+  String two(int n) => n.toString().padLeft(2, '0');
+  return '${two(d.day)}/${two(d.month)}/${d.year}';
 }

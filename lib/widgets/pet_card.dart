@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
-import '../app_session.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+
+import '../bloc/auth_bloc.dart';
+import '../models/app_user.dart';
 import '../models/pet.dart';
 import '../routes.dart';
 import '../theme/app_theme.dart';
@@ -45,6 +48,22 @@ class SizeTag extends StatelessWidget {
   }
 }
 
+/// Ação do botão "Quero adotar":
+/// visitante -> tela de login (como adotante) | adotante -> formulário.
+void _adopt(BuildContext context, AppUser? user, Pet pet) {
+  if (user == null) {
+    Navigator.of(context)
+        .pushNamed(AppRoutes.auth, arguments: AuthRole.adopter);
+  } else {
+    Navigator.of(context).pushNamed(AppRoutes.interest, arguments: pet);
+  }
+}
+
+String _adoptLabel(Pet pet, bool canAdopt) {
+  if (pet.status != PetStatus.available) return 'Em processo';
+  return canAdopt ? 'Quero adotar' : 'Indisponível para abrigos';
+}
+
 /// Card de animal (usado na Home e na Listagem).
 class PetCard extends StatelessWidget {
   const PetCard({super.key, required this.pet});
@@ -52,9 +71,9 @@ class PetCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final session = AppSessionScope.of(context);
+    final user = context.watch<AuthBloc>().state.user;
     final available = pet.status == PetStatus.available;
-    final canAdopt = session.role != AuthRole.shelter;
+    final canAdopt = user?.role != AuthRole.shelter;
 
     return Container(
       margin: const EdgeInsets.only(bottom: 20),
@@ -80,10 +99,10 @@ class PetCard extends StatelessWidget {
               children: [
                 AspectRatio(
                   aspectRatio: 1.15,
-                  // 👉 Para linkar a foto: preencha `imageUrl` em mockPets.
                   child: PetImage(
-                    source: pet.imageUrl,
-                    label: 'Foto de ${pet.name}',
+                    source: pet.photo,
+                    emoji: pet.type.emoji,
+                    label: pet.photo == null ? 'Sem foto' : null,
                     iconSize: 56,
                   ),
                 ),
@@ -108,45 +127,34 @@ class PetCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  '${pet.breed} · ${pet.age}',
+                  '${pet.breed} · ${pet.age} · ${pet.shelter}',
                   style: AppText.body(14, color: AppColors.brownSoft),
                 ),
-                const SizedBox(height: 6),
-                Text(
-                  pet.description,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppText.body(
-                    12.5,
-                    color: AppColors.brownSoft,
-                    height: 1.4,
+                if (pet.description.isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    pet.description,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppText.body(
+                      12.5,
+                      color: AppColors.brownSoft,
+                      height: 1.4,
+                    ),
                   ),
-                ),
+                ],
                 const SizedBox(height: 16),
                 SizedBox(
                   width: double.infinity,
                   child: ElevatedButton(
                     onPressed: available && canAdopt
-                        ? () => Navigator.of(context).pushNamed(
-                            session.role == AuthRole.adopter
-                                ? AppRoutes.interest
-                                : AppRoutes.auth,
-                            arguments: session.role == AuthRole.adopter
-                                ? pet
-                                : AuthRole.adopter,
-                          )
+                        ? () => _adopt(context, user, pet)
                         : null,
                     style: ElevatedButton.styleFrom(
                       disabledBackgroundColor: AppColors.sand,
                       disabledForegroundColor: AppColors.brown,
                     ),
-                    child: Text(
-                      !available
-                          ? 'Em processo'
-                          : canAdopt
-                          ? 'Quero adotar'
-                          : 'Indisponível para abrigos',
-                    ),
+                    child: Text(_adoptLabel(pet, canAdopt)),
                   ),
                 ),
               ],
@@ -160,6 +168,10 @@ class PetCard extends StatelessWidget {
 
 /// BottomSheet com os detalhes do animal.
 void showPetDetails(BuildContext context, Pet pet) {
+  final user = context.read<AuthBloc>().state.user;
+  final available = pet.status == PetStatus.available;
+  final canAdopt = user?.role != AuthRole.shelter;
+
   showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
@@ -168,9 +180,6 @@ void showPetDetails(BuildContext context, Pet pet) {
       borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
     ),
     builder: (ctx) {
-      final session = AppSessionScope.of(context);
-      final available = pet.status == PetStatus.available;
-      final canAdopt = session.role != AuthRole.shelter;
       return SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(24, 12, 24, 24),
@@ -192,8 +201,8 @@ void showPetDetails(BuildContext context, Pet pet) {
               SizedBox(
                 height: 200,
                 child: PetImage(
-                  source: pet.imageUrl,
-                  label: 'Foto de ${pet.name}',
+                  source: pet.photo,
+                  emoji: pet.type.emoji,
                   borderRadius: BorderRadius.circular(20),
                   iconSize: 56,
                 ),
@@ -213,20 +222,26 @@ void showPetDetails(BuildContext context, Pet pet) {
               const SizedBox(height: 12),
               Wrap(
                 spacing: 8,
+                runSpacing: 8,
                 children: [
                   SizeTag('Porte ${pet.size.label.toLowerCase()}'),
+                  if (pet.weight != null) SizeTag('${pet.weight} kg'),
+                  if (pet.vaccinated) const SizeTag('Vacinado'),
+                  if (pet.neutered) const SizeTag('Castrado'),
                   SizeTag(pet.shelter),
                 ],
               ),
-              const SizedBox(height: 14),
-              Text(
-                pet.description,
-                style: AppText.body(
-                  14,
-                  height: 1.5,
-                  color: AppColors.brownSoft,
+              if (pet.description.isNotEmpty) ...[
+                const SizedBox(height: 14),
+                Text(
+                  pet.description,
+                  style: AppText.body(
+                    14,
+                    height: 1.5,
+                    color: AppColors.brownSoft,
+                  ),
                 ),
-              ),
+              ],
               const SizedBox(height: 20),
               SizedBox(
                 width: double.infinity,
@@ -234,27 +249,14 @@ void showPetDetails(BuildContext context, Pet pet) {
                   onPressed: available && canAdopt
                       ? () {
                           Navigator.of(ctx).pop();
-                          Navigator.of(context).pushNamed(
-                            session.role == AuthRole.adopter
-                                ? AppRoutes.interest
-                                : AppRoutes.auth,
-                            arguments: session.role == AuthRole.adopter
-                                ? pet
-                                : AuthRole.adopter,
-                          );
+                          _adopt(context, user, pet);
                         }
                       : null,
                   style: ElevatedButton.styleFrom(
                     disabledBackgroundColor: AppColors.sand,
                     disabledForegroundColor: AppColors.brown,
                   ),
-                  child: Text(
-                    !available
-                        ? 'Em processo'
-                        : canAdopt
-                        ? 'Quero adotar'
-                        : 'Indisponível para abrigos',
-                  ),
+                  child: Text(_adoptLabel(pet, canAdopt)),
                 ),
               ),
             ],

@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import '../app_session.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+
+import '../bloc/auth_bloc.dart';
+import '../models/app_user.dart';
 import '../routes.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
@@ -14,13 +17,21 @@ class AuthScreen extends StatefulWidget {
 
 class _AuthScreenState extends State<AuthScreen> {
   final _formKey = GlobalKey<FormState>();
+
+  // controllers
+  final _nameCtrl = TextEditingController();
   final _emailCtrl = TextEditingController();
   final _passCtrl = TextEditingController();
+  final _orgNameCtrl = TextEditingController();
+  final _cnpjCtrl = TextEditingController();
+  final _respCtrl = TextEditingController();
+  final _phoneCtrl = TextEditingController();
+  final _animalsCtrl = TextEditingController();
 
   bool _isOng = false; // false = Adotante | true = Abrigo/ONG
   bool _isSignup = false; // false = Entrar | true = Criar conta
-  bool _roleInitialized = false;
   bool _acceptTerms = false;
+  bool _roleInitialized = false;
   String? _orgType;
 
   static const _orgTypes = [
@@ -32,8 +43,18 @@ class _AuthScreenState extends State<AuthScreen> {
 
   @override
   void dispose() {
-    _emailCtrl.dispose();
-    _passCtrl.dispose();
+    for (final c in [
+      _nameCtrl,
+      _emailCtrl,
+      _passCtrl,
+      _orgNameCtrl,
+      _cnpjCtrl,
+      _respCtrl,
+      _phoneCtrl,
+      _animalsCtrl,
+    ]) {
+      c.dispose();
+    }
     super.dispose();
   }
 
@@ -41,30 +62,12 @@ class _AuthScreenState extends State<AuthScreen> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (_roleInitialized) return;
-
-    final role = ModalRoute.of(context)?.settings.arguments as AuthRole?;
-    if (role != null) {
+    // A tela pode abrir já com o perfil escolhido (ex.: "Cadastrar animal").
+    final role = ModalRoute.of(context)?.settings.arguments;
+    if (role is AuthRole) {
       _isOng = role == AuthRole.shelter;
     }
-    _fillDemoCredentials();
     _roleInitialized = true;
-  }
-
-  void _fillDemoCredentials() {
-    _emailCtrl.text = _isOng ? 'ong.patinhas@demo.com' : 'adotante@demo.com';
-    _passCtrl.text = 'AdotaAi123';
-  }
-
-  void _clearCredentials() {
-    _emailCtrl.clear();
-    _passCtrl.clear();
-  }
-
-  void _selectRole(bool isOng) {
-    setState(() {
-      _isOng = isOng;
-      if (!_isSignup) _fillDemoCredentials();
-    });
   }
 
   String get _title {
@@ -104,77 +107,115 @@ class _AuthScreenState extends State<AuthScreen> {
       showAppSnack(context, 'Aceite os termos para continuar');
       return;
     }
-    AppSessionScope.of(context)
-        .login(_isOng ? AuthRole.shelter : AuthRole.adopter);
-    showAppSnack(
-      context,
-      _isSignup ? 'Conta criada com sucesso!' : 'Login realizado!',
+
+    final bloc = context.read<AuthBloc>();
+    if (!_isSignup) {
+      bloc.add(AuthLoginRequested(_emailCtrl.text, _passCtrl.text));
+      return;
+    }
+
+    final user = AppUser(
+      uid: '',
+      name: (_isOng ? _respCtrl.text : _nameCtrl.text).trim(),
+      email: _emailCtrl.text.trim(),
+      role: _isOng ? AuthRole.shelter : AuthRole.adopter,
+      phone: _isOng ? _phoneCtrl.text.trim() : null,
+      orgName: _isOng ? _orgNameCtrl.text.trim() : null,
+      cnpj: _isOng ? _cnpjCtrl.text.trim() : null,
+      orgType: _isOng ? _orgType : null,
+      animalsCount: _isOng ? int.tryParse(_animalsCtrl.text) : null,
     );
-    Navigator.of(context).pushNamedAndRemoveUntil(AppRoutes.home, (_) => false);
+    bloc.add(AuthSignUpRequested(user, _passCtrl.text));
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      drawer: const AppNavigationDrawer(),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(24, 8, 24, 32),
-          child: Form(
-            key: _formKey,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const AppMenuButton(),
-                const BackLink(),
-                const SizedBox(height: 8),
-                Center(
-                  child: Container(
-                    width: 60,
-                    height: 60,
-                    decoration: BoxDecoration(
-                      color: AppColors.sand,
-                      borderRadius: BorderRadius.circular(18),
-                    ),
-                    child: const Icon(
-                      Icons.pets,
-                      color: AppColors.terracotta,
-                      size: 28,
+    return BlocListener<AuthBloc, AuthState>(
+      // reage a erro ou a "acabou de logar"
+      listenWhen: (prev, curr) =>
+          curr.error != null || (prev.user == null && curr.user != null),
+      listener: (context, state) {
+        if (state.error != null) {
+          showAppSnack(context, state.error!);
+          return;
+        }
+        showAppSnack(
+          context,
+          _isSignup
+              ? 'Conta criada com sucesso!'
+              : 'Bem-vindo(a), ${state.user!.displayName}!',
+        );
+        Navigator.of(context)
+            .pushNamedAndRemoveUntil(AppRoutes.home, (_) => false);
+      },
+      child: Scaffold(
+        drawer: const AppNavigationDrawer(),
+        body: SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(24, 8, 24, 32),
+            child: Form(
+              key: _formKey,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const AppMenuButton(),
+                  const BackLink(),
+                  const SizedBox(height: 8),
+                  Center(
+                    child: Container(
+                      width: 60,
+                      height: 60,
+                      decoration: BoxDecoration(
+                        color: AppColors.sand,
+                        borderRadius: BorderRadius.circular(18),
+                      ),
+                      child: const Icon(
+                        Icons.pets,
+                        color: AppColors.terracotta,
+                        size: 28,
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  _title,
-                  textAlign: TextAlign.center,
-                  style: AppText.display(30),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  _subtitle,
-                  textAlign: TextAlign.center,
-                  style: AppText.body(14, color: AppColors.brownSoft),
-                ),
-                const SizedBox(height: 24),
-                _roleSelector(),
-                const SizedBox(height: 16),
-                SegmentedSwitch(
-                  options: const ['Entrar', 'Criar conta'],
-                  selectedIndex: _isSignup ? 1 : 0,
-                  onChanged: (i) => setState(() {
-                    _isSignup = i == 1;
-                    if (_isSignup) {
-                      _clearCredentials();
-                    } else {
-                      _fillDemoCredentials();
-                    }
-                  }),
-                ),
-                const SizedBox(height: 24),
-                ..._fields(),
-                const SizedBox(height: 8),
-                ElevatedButton(onPressed: _submit, child: Text(_buttonLabel)),
-              ],
+                  const SizedBox(height: 16),
+                  Text(
+                    _title,
+                    textAlign: TextAlign.center,
+                    style: AppText.display(30),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    _subtitle,
+                    textAlign: TextAlign.center,
+                    style: AppText.body(14, color: AppColors.brownSoft),
+                  ),
+                  const SizedBox(height: 24),
+                  _roleSelector(),
+                  const SizedBox(height: 16),
+                  SegmentedSwitch(
+                    options: const ['Entrar', 'Criar conta'],
+                    selectedIndex: _isSignup ? 1 : 0,
+                    onChanged: (i) => setState(() => _isSignup = i == 1),
+                  ),
+                  const SizedBox(height: 24),
+                  ..._fields(),
+                  const SizedBox(height: 8),
+                  BlocBuilder<AuthBloc, AuthState>(
+                    builder: (context, state) => ElevatedButton(
+                      onPressed: state.loading ? null : _submit,
+                      child: state.loading
+                          ? const SizedBox(
+                              width: 22,
+                              height: 22,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2.5,
+                                color: Colors.white,
+                              ),
+                            )
+                          : Text(_buttonLabel),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -241,7 +282,7 @@ class _AuthScreenState extends State<AuthScreen> {
       children: [
         card(
           selected: !_isOng,
-          onTap: () => _selectRole(false),
+          onTap: () => setState(() => _isOng = false),
           icon: Icons.person_outline,
           title: 'Adotante',
           subtitle: 'Quero adotar um animal',
@@ -249,7 +290,7 @@ class _AuthScreenState extends State<AuthScreen> {
         const SizedBox(width: 12),
         card(
           selected: _isOng,
-          onTap: () => _selectRole(true),
+          onTap: () => setState(() => _isOng = true),
           icon: Icons.apartment_outlined,
           title: 'Abrigo / ONG',
           subtitle: 'Represento uma organização',
@@ -276,21 +317,18 @@ class _AuthScreenState extends State<AuthScreen> {
           validator: (v) =>
               (v == null || v.isEmpty) ? 'Campo obrigatório' : null,
         ),
-        Align(
-          alignment: Alignment.centerRight,
-          child: TextButton(
-            onPressed: () =>
-                showAppSnack(context, 'Enviamos um link de recuperação (demo)'),
-            child: const Text('Esqueci minha senha'),
-          ),
-        ),
+        const SizedBox(height: 4),
       ];
     }
 
     // ---------- CADASTRO ADOTANTE ----------
     if (!_isOng) {
       return [
-        const AppTextField(label: 'Nome completo', hint: 'Ana Paula Ferreira'),
+        AppTextField(
+          label: 'Nome completo',
+          hint: 'Ana Paula Ferreira',
+          controller: _nameCtrl,
+        ),
         AppTextField(
           label: 'E-mail',
           hint: 'voce@email.com',
@@ -320,13 +358,15 @@ class _AuthScreenState extends State<AuthScreen> {
         icon: Icons.apartment_outlined,
         title: 'DADOS DA ORGANIZAÇÃO',
       ),
-      const AppTextField(
+      AppTextField(
         label: 'Nome da organização',
         hint: 'ONG Patinhas Felizes',
+        controller: _orgNameCtrl,
       ),
       AppTextField(
         label: 'CNPJ',
         hint: '00.000.000/0001-00',
+        controller: _cnpjCtrl,
         keyboardType: TextInputType.number,
         inputFormatters: [
           FilteringTextInputFormatter.allow(RegExp(r'[0-9./-]')),
@@ -357,16 +397,22 @@ class _AuthScreenState extends State<AuthScreen> {
           ],
         ),
       ),
-      const AppTextField(label: 'Nome do responsável', hint: 'Carla Mendes'),
+      AppTextField(
+        label: 'Nome do responsável',
+        hint: 'Carla Mendes',
+        controller: _respCtrl,
+      ),
       AppTextField(
         label: 'Telefone / WhatsApp',
         hint: '(11) 99999-0000',
+        controller: _phoneCtrl,
         keyboardType: TextInputType.phone,
       ),
       AppTextField(
         label: 'Animais sob cuidados (aprox.)',
         hint: 'Ex: 35',
         isRequired: false,
+        controller: _animalsCtrl,
         keyboardType: TextInputType.number,
         inputFormatters: [FilteringTextInputFormatter.digitsOnly],
       ),
