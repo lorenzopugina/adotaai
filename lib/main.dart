@@ -33,24 +33,19 @@ Future<void> main() async {
   }
   runApp(const AdotaAiApp());
 }
-
-/// ARQUITETURA EM 3 CAMADAS
-///   Interface Gráfica : screens/ + widgets/ + theme/
-///   Bloc              : bloc/   (eventos, estados e regras)
-///   Data Provider     : data/   (único lugar que fala com o Firebase)
 class AdotaAiApp extends StatelessWidget {
   const AdotaAiApp({super.key});
 
   @override
   Widget build(BuildContext context) {
     return MultiRepositoryProvider(
-      // Camada Data Provider (criada uma única vez)
+      //  Data Provider
       providers: [
         RepositoryProvider(create: (_) => AuthProvider()),
         RepositoryProvider(create: (_) => PetProvider()),
         RepositoryProvider(create: (_) => InterestProvider()),
       ],
-      // Camada Bloc (recebe os providers)
+      //  Bloc 
       child: MultiBlocProvider(
         providers: [
           BlocProvider(
@@ -76,12 +71,12 @@ class AdotaAiApp extends StatelessWidget {
             theme: buildAppTheme(),
             initialRoute: AppRoutes.home,
             routes: {
-              // ---- públicas ----
+              // públicas 
               AppRoutes.home: (_) => const HomeScreen(),
               AppRoutes.auth: (_) => const AuthScreen(),
               AppRoutes.pets: (_) => const PetsListScreen(),
               AppRoutes.confirmation: (_) => const ConfirmationScreen(),
-              // ---- privadas (exigem login) ----
+              //  privadas (login) 
               AppRoutes.registerPet: (_) => const AuthGuard(
                 role: AuthRole.shelter,
                 child: RegisterPetScreen(),
